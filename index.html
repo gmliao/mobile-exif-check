@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#007aff">
+<title>Mobile EXIF GPS Checker</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    line-height: 1.5;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(40px, env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 0.25rem; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { color: #6e6e73; margin: 0 0 1rem; font-size: 0.92rem; }
+  .explain {
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    color: #424245;
+    margin-bottom: 16px;
+    border-left: 3px solid #007aff;
+  }
+  .explain b { color: #1d1d1f; }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 18px;
+    margin: 8px 0;
+    border: none;
+    border-radius: 14px;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: white;
+    text-align: center;
+    user-select: none;
+    transition: transform 0.05s, opacity 0.15s;
+  }
+  .btn:active { transform: scale(0.98); opacity: 0.9; }
+  .btn-camera { background: #007aff; }
+  .btn-gallery { background: #5856d6; }
+  .btn input[type="file"] { display: none; }
+  .btn .hint { display: block; font-size: 0.75rem; font-weight: 400; opacity: 0.85; margin-top: 4px; }
+  .result {
+    background: white;
+    border-radius: 14px;
+    padding: 16px;
+    margin-top: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+  }
+  .status {
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding: 14px;
+    border-radius: 10px;
+    text-align: center;
+    margin-bottom: 14px;
+    letter-spacing: -0.01em;
+  }
+  .status.ok { background: #d1f4dc; color: #0a5c2c; }
+  .status.fail { background: #fde0e0; color: #7a1010; }
+  .status.partial { background: #fff3cd; color: #6b4d00; }
+  .status.error { background: #ececf0; color: #424245; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  td { padding: 7px 0; vertical-align: top; border-bottom: 1px solid #f0f0f3; }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { color: #6e6e73; width: 42%; padding-right: 8px; }
+  td:last-child { font-family: ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; color: #1d1d1f; }
+  details { margin-top: 14px; border-top: 1px solid #f0f0f3; padding-top: 12px; }
+  summary { cursor: pointer; color: #007aff; font-size: 0.88rem; padding: 4px 0; font-weight: 500; }
+  pre {
+    background: #1d1d1f;
+    color: #f5f5f7;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.72rem;
+    margin: 8px 0 0;
+    line-height: 1.4;
+    max-height: 360px;
+  }
+  img.preview {
+    max-width: 100%;
+    border-radius: 10px;
+    margin-top: 14px;
+    display: block;
+  }
+  .loading { color: #6e6e73; text-align: center; padding: 24px; font-size: 0.95rem; }
+  .footer {
+    margin-top: 28px;
+    font-size: 0.8rem;
+    color: #86868b;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .footer a { color: #007aff; text-decoration: none; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.85em; background: #f0f0f3; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>Mobile EXIF GPS Checker</h1>
+<p class="subtitle">Find out whether your mobile browser preserves EXIF GPS data when uploading photos via HTML file input.</p>
+
+<div class="explain">
+  <b>Why this exists.</b> Browsers (especially iOS Safari) sometimes strip GPS coordinates from photos when you upload them. The behavior differs between <b>fresh camera capture</b> and <b>picking from gallery</b>. This tool tells you what your browser actually does.
+</div>
+
+<label class="btn btn-camera">
+  📷&nbsp; Take new photo (camera capture)
+  <span class="hint">Uses <code>capture="environment"</code> — opens the camera directly</span>
+  <input type="file" accept="image/*" capture="environment" id="captureInput">
+</label>
+
+<label class="btn btn-gallery">
+  🖼️&nbsp; Choose from gallery / files
+  <span class="hint">No capture attribute — lets the OS picker decide source</span>
+  <input type="file" accept="image/*" id="galleryInput">
+</label>
+
+<div id="result"></div>
+
+<div class="footer">
+  <p>
+    100% client-side. No photo or data ever leaves your device.<br>
+    Uses <a href="https://github.com/MikeKovarik/exifr" rel="noopener">exifr</a> for parsing.<br>
+    <a href="https://github.com/gmliao/mobile-exif-check" rel="noopener">View source on GitHub</a>
+  </p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<script>
+const result = document.getElementById('result');
+
+function fmt(n, digits) {
+  return typeof n === 'number' ? n.toFixed(digits) : '—';
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  if (d instanceof Date) return d.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  return String(d);
+}
+
+async function handleFile(file, sourceHint) {
+  result.innerHTML = '<div class="loading">Reading EXIF…</div>';
+
+  let exif;
+  try {
+    exif = await exifr.parse(file, {
+      gps: true,
+      exif: true,
+      ifd0: true,
+      tiff: true,
+      xmp: false,
+      icc: false,
+      iptc: false,
+      mergeOutput: true,
+    });
+  } catch (err) {
+    result.innerHTML = `<div class="result"><div class="status error">⚠️ EXIF parse error</div><pre>${err.message}\n\n${err.stack || ''}</pre></div>`;
+    return;
+  }
+
+  const hasGps = exif && typeof exif.latitude === 'number' && typeof exif.longitude === 'number';
+  const hasExif = exif && Object.keys(exif).length > 0;
+
+  let statusHtml;
+  if (hasGps) {
+    statusHtml = `<div class="status ok">✅ EXIF GPS PRESENT — browser preserved coords</div>`;
+  } else if (hasExif) {
+    statusHtml = `<div class="status partial">⚠️ EXIF present but GPS stripped</div>`;
+  } else {
+    statusHtml = `<div class="status fail">❌ No EXIF at all — full strip</div>`;
+  }
+
+  const rows = [
+    ['Source path', sourceHint],
+    ['File name', file.name || '(unnamed)'],
+    ['File size', (file.size / 1024 / 1024).toFixed(2) + ' MB'],
+    ['File type', file.type || '(unknown)'],
+    ['Last modified', file.lastModified ? new Date(file.lastModified).toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : '—'],
+    ['——— GPS ———', ''],
+    ['Latitude', hasGps ? fmt(exif.latitude, 7) : '— stripped'],
+    ['Longitude', hasGps ? fmt(exif.longitude, 7) : '— stripped'],
+    ['Altitude', exif?.GPSAltitude != null ? fmt(exif.GPSAltitude, 1) + ' m' : '—'],
+    ['GPS timestamp', fmtDate(exif?.GPSDateStamp || exif?.GPSDateTime)],
+    ['——— Camera ———', ''],
+    ['Capture time', fmtDate(exif?.DateTimeOriginal)],
+    ['Make', exif?.Make || '—'],
+    ['Model', exif?.Model || '—'],
+    ['Software', exif?.Software || '—'],
+    ['Lens', exif?.LensModel || '—'],
+    ['Orientation', exif?.Orientation ?? '—'],
+    ['ISO', exif?.ISO ?? '—'],
+    ['Focal length', exif?.FocalLength != null ? fmt(exif.FocalLength, 1) + ' mm' : '—'],
+  ];
+
+  const tableHtml = '<table>' + rows.map(([k, v]) => {
+    if (v === '' && k.startsWith('———')) {
+      return `<tr><td colspan="2" style="color:#86868b; font-size:0.78rem; padding-top:14px; font-family:inherit;">${k}</td></tr>`;
+    }
+    return `<tr><td>${k}</td><td>${v}</td></tr>`;
+  }).join('') + '</table>';
+
+  let allTagsHtml = '';
+  if (exif) {
+    const cleanExif = JSON.parse(JSON.stringify(exif, (k, v) => {
+      if (v instanceof Uint8Array) return `Uint8Array(${v.length} bytes)`;
+      if (v instanceof Date) return v.toISOString();
+      return v;
+    }));
+    allTagsHtml = `<details><summary>Show raw EXIF object (${Object.keys(exif).length} keys)</summary><pre>${JSON.stringify(cleanExif, null, 2)}</pre></details>`;
+  }
+
+  // Preview thumbnail via object URL (more efficient than DataURL for big files)
+  const objectUrl = URL.createObjectURL(file);
+  const previewHtml = `<img class="preview" src="${objectUrl}" alt="Selected photo" onload="URL.revokeObjectURL(this.src)">`;
+
+  result.innerHTML = `<div class="result">${statusHtml}${tableHtml}${allTagsHtml}${previewHtml}</div>`;
+
+  // Scroll result into view on mobile
+  result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.getElementById('captureInput').addEventListener('change', (e) => {
+  if (e.target.files[0]) handleFile(e.target.files[0], 'camera (capture="environment")');
+  e.target.value = ''; // allow re-selecting same file
+});
+
+document.getElementById('galleryInput').addEventListener('change', (e) => {
+  if (e.target.files[0]) handleFile(e.target.files[0], 'gallery / files picker');
+  e.target.value = '';
+});
+</script>
+</body>
+</html>
