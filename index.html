@@ -173,15 +173,18 @@ async function handleFile(file, sourceHint) {
   }
 
   const hasGps = exif && typeof exif.latitude === 'number' && typeof exif.longitude === 'number';
-  const hasExif = exif && Object.keys(exif).length > 0;
+  // "Useful EXIF" = at least one camera-identifying field. exifr sometimes returns
+  // a near-empty object even after full strip (JFIF leftovers), so we don't trust
+  // Object.keys.length alone.
+  const hasUsefulExif = exif && (exif.Make || exif.Model || exif.DateTimeOriginal || exif.LensModel || exif.Software);
 
   let statusHtml;
   if (hasGps) {
     statusHtml = `<div class="status ok">✅ EXIF GPS PRESENT — browser preserved coords</div>`;
-  } else if (hasExif) {
-    statusHtml = `<div class="status partial">⚠️ EXIF present but GPS stripped</div>`;
+  } else if (hasUsefulExif) {
+    statusHtml = `<div class="status partial">⚠️ EXIF present but GPS stripped (other metadata kept)</div>`;
   } else {
-    statusHtml = `<div class="status fail">❌ No EXIF at all — full strip</div>`;
+    statusHtml = `<div class="status fail">❌ Full EXIF strip — no GPS, no camera info</div>`;
   }
 
   const rows = [
